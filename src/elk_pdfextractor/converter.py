@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Iterable
 
-import fitz
+import pypdfium2 as pdfium
 from PIL import Image
 
 
@@ -81,8 +81,9 @@ def convert_pdfs(
             continue
 
         try:
-            with fitz.open(pdf_path) as document:
-                page_indexes = [0] if options.first_page_only else range(document.page_count)
+            document = pdfium.PdfDocument(str(pdf_path))
+            try:
+                page_indexes = [0] if options.first_page_only else range(len(document))
                 for page_index in page_indexes:
                     if _cancel_requested(should_cancel):
                         summary.cancelled = True
@@ -119,10 +120,22 @@ def convert_pdfs(
                         completed += 1
                         if progress:
                             progress(message, completed, total_pages)
+            finally:
+                document.close()
         except Exception as exc:  # noqa: BLE001 - report and keep processing.
             summary.errors.append(f"{pdf_path.name}: {exc}")
 
     return summary
+
+
+def get_pdf_page_count(pdf_path: Path | str) -> int:
+    """Return the number of pages in a readable PDF."""
+
+    document = pdfium.PdfDocument(str(Path(pdf_path).expanduser().resolve()))
+    try:
+        return len(document)
+    finally:
+        document.close()
 
 
 def _collect_page_counts(
@@ -141,11 +154,11 @@ def _collect_page_counts(
             continue
 
         try:
-            with fitz.open(pdf_path) as document:
-                if document.page_count < 1:
-                    summary.errors.append(f"{pdf_path.name}: no pages found")
-                    continue
-                counts[pdf_path] = 1 if first_page_only else document.page_count
+            page_count = get_pdf_page_count(pdf_path)
+            if page_count < 1:
+                summary.errors.append(f"{pdf_path.name}: no pages found")
+                continue
+            counts[pdf_path] = 1 if first_page_only else page_count
         except Exception as exc:  # noqa: BLE001 - invalid/encrypted PDFs are user input.
             summary.errors.append(f"{pdf_path.name}: {exc}")
 
@@ -153,7 +166,7 @@ def _collect_page_counts(
 
 
 def _render_page(
-    document: fitz.Document,
+    document: pdfium.PdfDocument,
     pdf_path: Path,
     page_index: int,
     output_dir: Path,
@@ -164,10 +177,18 @@ def _render_page(
 ) -> Path:
     dpi = _clamp(dpi, 72, 600)
     quality = _clamp(quality, 1, 100)
-    zoom = dpi / 72
-    page = document.load_page(page_index)
-    pixmap = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), alpha=False)
-    image = _pixmap_to_image(pixmap)
+    page = document[page_index]
+    try:
+        bitmap = page.render(scale=dpi / 72)
+        try:
+            image = bitmap.to_pil()
+        finally:
+            bitmap.close()
+    finally:
+        page.close()
+
+    if image.mode != "RGB":
+        image = image.convert("RGB")
 
     output_path = _build_output_path(
         output_dir=output_dir,
@@ -178,23 +199,6 @@ def _render_page(
     )
     _save_image(image, output_path, image_format, quality)
     return output_path
-
-
-def _pixmap_to_image(pixmap: fitz.Pixmap) -> Image.Image:
-    if pixmap.n == 1:
-        mode = "L"
-    elif pixmap.n == 3:
-        mode = "RGB"
-    elif pixmap.n == 4:
-        mode = "RGBA" if pixmap.alpha else "CMYK"
-    else:
-        pixmap = fitz.Pixmap(fitz.csRGB, pixmap)
-        mode = "RGB"
-
-    image = Image.frombytes(mode, (pixmap.width, pixmap.height), pixmap.samples)
-    if mode != "RGB":
-        image = image.convert("RGB")
-    return image
 
 
 def _save_image(

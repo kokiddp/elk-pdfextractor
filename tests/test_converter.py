@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from elk_pdfextractor.converter import ConversionOptions, convert_pdfs
+from elk_pdfextractor.converter import ConversionOptions, convert_pdfs, get_pdf_page_count
 from elk_pdfextractor.sample_pdf import create_sample_pdf
 
 
@@ -36,6 +36,13 @@ def test_convert_all_pages_to_jpeg(tmp_path: Path) -> None:
         with Image.open(output.output_path) as image:
             assert image.format == "JPEG"
             assert image.size == (320, 220)
+
+
+def test_get_pdf_page_count(tmp_path: Path) -> None:
+    pdf_path = tmp_path / "sample.pdf"
+    create_sample_pdf(pdf_path, pages=5)
+
+    assert get_pdf_page_count(pdf_path) == 5
 
 
 def test_convert_first_page_only_to_webp(tmp_path: Path) -> None:
@@ -140,4 +147,3 @@ def test_cancel_before_rendering_returns_cancelled_summary(tmp_path: Path) -> No
     assert summary.cancelled
     assert summary.outputs == []
     assert summary.errors == []
-
