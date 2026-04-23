@@ -9,7 +9,7 @@ description = "Desktop GUI for extracting PDF pages as JPEG, WebP, PNG, or TIFF 
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
-    "PyMuPDF>=1.24,<2",
+    "pypdfium2>=4.30,<5",
     "Pillow>=10,<12",
 ]
 
