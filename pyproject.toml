@@ -13,9 +13,16 @@ dependencies = [
     "Pillow>=10,<12",
 ]
 
+[project.optional-dependencies]
+dev = [
+    "pytest>=8,<9",
+]
+
 [project.scripts]
 elk-pdfextractor = "elk_pdfextractor.__main__:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.pytest.ini_options]
+testpaths = ["tests"]

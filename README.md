@@ -17,7 +17,8 @@ A desktop tool for rendering PDF pages to standalone image files. The GUI lets u
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
+python -m pip install -r requirements-dev.txt
+python -m pip install -e .
 python -m elk_pdfextractor
 ```
 
@@ -55,6 +56,15 @@ The workflow in `.github/workflows/build.yml` builds native artifacts for:
 - macOS Intel and Apple Silicon.
 
 Each job runs the conversion self-test before packaging and runs the packaged executable self-test after packaging.
+
+The workflow runs on pull requests, manual dispatch, and every push to `master`.
+
+## Tests
+
+```bash
+python -m pytest
+python -m elk_pdfextractor --self-test
+```
 
 ## Smoke Test
 

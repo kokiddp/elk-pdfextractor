@@ -53,10 +53,6 @@ class ConversionSummary:
     cancelled: bool = False
 
 
-class ConversionCancelled(Exception):
-    """Raised when the caller cancels a running conversion."""
-
-
 def convert_pdfs(
     pdf_paths: Iterable[Path | str],
     options: ConversionOptions,
@@ -261,4 +257,3 @@ def _clamp(value: int, minimum: int, maximum: int) -> int:
 
 def _cancel_requested(should_cancel: CancelCallback | None) -> bool:
     return bool(should_cancel and should_cancel())
-
